@@ -5,6 +5,9 @@ import { DataService } from './services/data.service';
 import { Product, GroupedProduct } from './models/product.model';
 
 type SortKey = 'conformanceDateDesc' | 'conformanceDateAsc' | 'creationDateDesc' | 'creationDateAsc' | 'companyAsc' | 'companyDesc';
+// Filter types for top-level CPL manifest capability fields (supportsCompressedManifests and externalManifests).
+type CompressedManifestsFilter = '' | 'supported' | 'notSupported';
+type ExternalManifestsFilter = '' | 'any' | 'generation' | 'validation' | 'both' | 'none';
 
 @Component({
   selector: 'app-product-list',
@@ -131,22 +134,41 @@ type SortKey = 'conformanceDateDesc' | 'conformanceDateAsc' | 'creationDateDesc'
                 </div>
               </div>
 
-              <!-- Domain Card 2: Supported Media Containers & Streams -->
+              <!-- Domain Card 2: Supported Media Containers, Streams & Manifest Capabilities -->
               <div>
                 <h5 class="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5">Supported Media Containers & Streams</h5>
                 
-                <!-- Compressed Manifest Support Bar -->
-                <div class="mb-3 bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-xs">
-                  <span class="font-medium text-slate-600 dark:text-slate-400">Supports Compressed Manifests:</span>
-                  <span class="font-bold">
-                    @if (product.supportsCompressedManifests === true) {
-                      <span class="text-green-700 dark:text-green-400">Yes</span>
-                    } @else if (product.supportsCompressedManifests === false) {
-                      <span class="text-slate-700 dark:text-slate-300">No</span>
-                    } @else {
-                      <span class="text-slate-400 dark:text-slate-500 italic">N/A</span>
-                    }
-                  </span>
+                <!-- Top-level Manifest Capabilities Summary Bar (Compressed Manifests & External Manifests) -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                  <div class="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-slate-600 dark:text-slate-400">Compressed Manifests:</span>
+                    <span class="font-bold">
+                      @if (product.supportsCompressedManifests === true) {
+                        <span class="text-green-700 dark:text-green-400">Yes</span>
+                      } @else if (product.supportsCompressedManifests === false) {
+                        <span class="text-slate-700 dark:text-slate-300">No</span>
+                      } @else {
+                        <span class="text-slate-400 dark:text-slate-500 italic">N/A</span>
+                      }
+                    </span>
+                  </div>
+
+                  <!-- Display externalManifests generation/validation support per the latest CPL schema; absence means not supported. -->
+                  <div class="bg-slate-50 dark:bg-slate-900/40 p-3 rounded-lg border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-xs">
+                    <span class="font-medium text-slate-600 dark:text-slate-400">External Manifests:</span>
+                    <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                      @if (product.externalManifests?.generation || product.externalManifests?.validation) {
+                        @if (product.externalManifests?.generation) {
+                          <span class="bg-blue-100 dark:bg-blue-900/50 text-blue-800 dark:text-blue-200 text-[10px] font-bold px-2 py-0.5 rounded-full">Generation</span>
+                        }
+                        @if (product.externalManifests?.validation) {
+                          <span class="bg-green-100 dark:bg-green-900/50 text-green-800 dark:text-green-200 text-[10px] font-bold px-2 py-0.5 rounded-full">Validation</span>
+                        }
+                      } @else {
+                        <span class="font-bold text-slate-700 dark:text-slate-300">No</span>
+                      }
+                    </div>
+                  </div>
                 </div>
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <!-- Claim Generation Containers -->
@@ -169,7 +191,8 @@ type SortKey = 'conformanceDateDesc' | 'conformanceDateAsc' | 'creationDateDesc'
                         }
                       </div>
                     } @else {
-                      <p class="text-[10px] text-slate-400 dark:text-slate-500 italic text-center py-2">No generation support</p>
+                      <!-- Clarify "embedded" so external-manifest-only generators are not mistaken for having zero generation support. -->
+                      <p class="text-[10px] text-slate-400 dark:text-slate-500 italic text-center py-2">No embedded generation support</p>
                     }
                   </div>
 
@@ -193,7 +216,8 @@ type SortKey = 'conformanceDateDesc' | 'conformanceDateAsc' | 'creationDateDesc'
                         }
                       </div>
                     } @else {
-                      <p class="text-[10px] text-slate-400 dark:text-slate-500 italic text-center py-2">No validation support</p>
+                      <!-- Clarify "embedded" so external-manifest-only validators are not mistaken for having zero validation support. -->
+                      <p class="text-[10px] text-slate-400 dark:text-slate-500 italic text-center py-2">No embedded validation support</p>
                     }
                   </div>
                 </div>
@@ -289,7 +313,8 @@ type SortKey = 'conformanceDateDesc' | 'conformanceDateAsc' | 'creationDateDesc'
           class="mt-1 block w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-slate-400 focus:ring focus:ring-slate-300 focus:ring-opacity-50 text-sm py-2 px-3 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200"
         />
       </div>
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+    <!-- 4-column desktop layout accommodates 8 dropdown filters in two even rows (adding Compressed Manifests and External Manifests). -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <!-- Filter by Vendor -->
       <div>
         <label for="vendor" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Vendor</label>
@@ -372,6 +397,35 @@ type SortKey = 'conformanceDateDesc' | 'conformanceDateAsc' | 'creationDateDesc'
           @for (version of programVersionsOptions(); track version) {
             <option [value]="version">{{ version }}</option>
           }
+        </select>
+      </div>
+      <!-- Filter by Compressed Manifests capability (supportsCompressedManifests boolean on CPL records) -->
+      <div>
+        <label for="compressed-manifests" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Compressed Manifests</label>
+        <select
+          id="compressed-manifests"
+          [ngModel]="selectedCompressedManifests()"
+          (ngModelChange)="onCompressedManifestsChange($event)"
+          class="mt-1 block w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-slate-400 focus:ring focus:ring-slate-300 focus:ring-opacity-50 text-sm py-2 px-3 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200">
+          <option value="">All</option>
+          <option value="supported">Supported</option>
+          <option value="notSupported">Not Supported</option>
+        </select>
+      </div>
+      <!-- Filter by External Manifests capability (externalManifests.generation / validation on CPL records) -->
+      <div>
+        <label for="external-manifests" class="block text-sm font-medium text-slate-700 dark:text-slate-300">External Manifests</label>
+        <select
+          id="external-manifests"
+          [ngModel]="selectedExternalManifests()"
+          (ngModelChange)="onExternalManifestsChange($event)"
+          class="mt-1 block w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-slate-400 focus:ring focus:ring-slate-300 focus:ring-opacity-50 text-sm py-2 px-3 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200">
+          <option value="">All</option>
+          <option value="any">Supported (Any)</option>
+          <option value="generation">Generation</option>
+          <option value="validation">Validation</option>
+          <option value="both">Generation &amp; Validation</option>
+          <option value="none">Not Supported</option>
         </select>
       </div>
     </div>
@@ -622,6 +676,17 @@ type SortKey = 'conformanceDateDesc' | 'conformanceDateAsc' | 'creationDateDesc'
                 <span>Live Video</span>
               </span>
             }
+            <!-- Badge compressed and external manifest capabilities on grid cards alongside Live Video for immediate discoverability. -->
+            @if (group.supportsCompressedManifests) {
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-200">
+                Compressed Manifests
+              </span>
+            }
+            @if (group.supportsExternalManifests) {
+              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200">
+                External Manifests
+              </span>
+            }
           </div>
         </div>
         
@@ -708,6 +773,9 @@ export class ProductListComponent {
   selectedStatus = signal('');
   selectedSpecVersion = signal('');
   selectedProgramVersion = signal('');
+  // Signals backing the new Compressed Manifests and External Manifests dropdown capability filters.
+  selectedCompressedManifests = signal<CompressedManifestsFilter>('');
+  selectedExternalManifests = signal<ExternalManifestsFilter>('');
   selectedGenerationLiveEncapsulations = signal<Set<string>>(new Set());
   selectedGenerationLiveSigningMethods = signal<Set<string>>(new Set());
   selectedValidationLiveEncapsulations = signal<Set<string>>(new Set());
@@ -764,7 +832,28 @@ export class ProductListComponent {
         if (matchedLevel) this.selectedAssuranceLevel.set(matchedLevel);
       }
 
-      // 5. Direct all specific X.509 fields (cn, ou, c), record identifiers (recordId, record, urn), and generic search (q) -> main Search Term
+      // 5. Map optional capability query params ('compressed', 'externalManifests') -> capability dropdowns (logically ANDed with all other params)
+      const compressed = getParam('compressed')?.trim().toLowerCase();
+      if (compressed === 'true' || compressed === 'yes' || compressed === 'supported') {
+        this.selectedCompressedManifests.set('supported');
+      } else if (compressed === 'false' || compressed === 'no' || compressed === 'notsupported') {
+        this.selectedCompressedManifests.set('notSupported');
+      }
+
+      const externalManifests = getParam('externalManifests')?.trim().toLowerCase();
+      if (externalManifests === 'any' || externalManifests === 'true' || externalManifests === 'yes' || externalManifests === 'supported') {
+        this.selectedExternalManifests.set('any');
+      } else if (externalManifests === 'generation') {
+        this.selectedExternalManifests.set('generation');
+      } else if (externalManifests === 'validation') {
+        this.selectedExternalManifests.set('validation');
+      } else if (externalManifests === 'both') {
+        this.selectedExternalManifests.set('both');
+      } else if (externalManifests === 'none' || externalManifests === 'false' || externalManifests === 'no') {
+        this.selectedExternalManifests.set('none');
+      }
+
+      // 6. Direct all specific X.509 fields (cn, ou, c), record identifiers (recordId, record, urn), and generic search (q) -> main Search Term
       const q = getParam('q');
       const cn = getParam('cn');
       const ou = getParam('ou');
@@ -813,7 +902,7 @@ export class ProductListComponent {
     }
   });
 
-  // A list of all possible media types for the filter UI.
+  // A list of all possible media types for the filter UI (mlModel removed per latest CPL schema in favor of externalManifests).
   public readonly mediaTypesForDisplay = [
     { key: 'image', label: 'Image' },
     { key: 'video', label: 'Video' },
@@ -824,7 +913,6 @@ export class ProductListComponent {
     { key: 'textStructured', label: 'Structured Text' },
     { key: 'documents', label: 'Documents' },
     { key: 'fonts', label: 'Fonts' },
-    { key: 'mlModel', label: 'ML Model' },
   ];
 
   // Derived signals for UI elements and filtering
@@ -871,7 +959,7 @@ export class ProductListComponent {
       'audio/MPA',
       'audio/mpeg',
       'audio/wav',
-      'audio/aac',
+      // audio/aac removed in the latest CPL schema (replaced by audio/mp4).
       'audio/mp4',
       'audio/x-riff-based',
     ],
@@ -905,22 +993,10 @@ export class ProductListComponent {
     ],
     fonts: [
       'font/otf',
+      // font/ttf added in the latest CPL schema alongside font/otf.
+      'font/ttf',
     ],
-    mlModel: [
-      'jax',
-      'keras',
-      'ml_net',
-      'mxnet',
-      'onnx',
-      'openvivo.parameter',
-      'openvivo.topology',
-      'pytorch',
-      'tensorflow',
-      'numpy',
-      'protobuf',
-      'pickle',
-      'savedmodel',
-    ],
+    // mlModel container category removed in the latest CPL schema (handled via externalManifests).
   };
 
   availableGenerationFileFormats = computed(() => {
@@ -959,6 +1035,8 @@ export class ProductListComponent {
     const level = this.selectedAssuranceLevel();
     const specVer = this.selectedSpecVersion();
     const progVer = this.selectedProgramVersion();
+    const compressedFilter = this.selectedCompressedManifests();
+    const externalFilter = this.selectedExternalManifests();
     const genMediaTypes = this.selectedGenerationMediaTypes();
     const valMediaTypes = this.selectedValidationMediaTypes();
     const genFormats = this.selectedGenerationFormats();
@@ -984,6 +1062,20 @@ export class ProductListComponent {
       if (status !== '' && p.status !== status) return false;
       if (specVer !== '' && !p.specVersions?.includes(specVer)) return false;
       if (progVer !== '' && p.conformanceProgramVersion !== progVer) return false;
+
+      // 1b. Top-level manifest capability filters (Compressed Manifests and External Manifests)
+      if (compressedFilter === 'supported' && p.supportsCompressedManifests !== true) return false;
+      if (compressedFilter === 'notSupported' && p.supportsCompressedManifests !== false) return false;
+
+      if (externalFilter !== '') {
+        const extGen = p.externalManifests?.generation === true;
+        const extVal = p.externalManifests?.validation === true;
+        if (externalFilter === 'any' && !(extGen || extVal)) return false;
+        if (externalFilter === 'generation' && !extGen) return false;
+        if (externalFilter === 'validation' && !extVal) return false;
+        if (externalFilter === 'both' && !(extGen && extVal)) return false;
+        if (externalFilter === 'none' && (extGen || extVal)) return false;
+      }
 
       // 2. Generation & Validation Media Types
       if (genMediaTypes.size > 0 && !p.generationMediaTypes.some(mt => genMediaTypes.has(mt))) return false;
@@ -1059,6 +1151,9 @@ export class ProductListComponent {
         assuranceLevel: first.assuranceLevel,
         assuranceLevelValue: first.assuranceLevelValue,
         supportsLiveVideo: records.some(r => r.liveVideo?.supported === true),
+        // Aggregate top-level manifest capabilities across the grouped product's matching records for grid card badges.
+        supportsCompressedManifests: records.some(r => r.supportsCompressedManifests === true),
+        supportsExternalManifests: records.some(r => Boolean(r.externalManifests?.generation || r.externalManifests?.validation)),
       } as GroupedProduct;
     });
 
@@ -1090,6 +1185,8 @@ export class ProductListComponent {
            this.selectedStatus() !== '' ||
            this.selectedSpecVersion() !== '' ||
            this.selectedProgramVersion() !== '' ||
+           this.selectedCompressedManifests() !== '' ||
+           this.selectedExternalManifests() !== '' ||
            this.selectedGenerationMediaTypes().size > 0 ||
            this.selectedValidationMediaTypes().size > 0 ||
            this.selectedGenerationFormats().size > 0 ||
@@ -1124,6 +1221,14 @@ export class ProductListComponent {
 
   onProgramVersionChange(value: string): void {
     this.selectedProgramVersion.set(value);
+  }
+
+  onCompressedManifestsChange(value: CompressedManifestsFilter): void {
+    this.selectedCompressedManifests.set(value);
+  }
+
+  onExternalManifestsChange(value: ExternalManifestsFilter): void {
+    this.selectedExternalManifests.set(value);
   }
 
   onSearchTermChange(value: string): void {
@@ -1229,6 +1334,8 @@ export class ProductListComponent {
     this.selectedStatus.set('');
     this.selectedSpecVersion.set('');
     this.selectedProgramVersion.set('');
+    this.selectedCompressedManifests.set('');
+    this.selectedExternalManifests.set('');
     this.searchTerm.set('');
     this.sortOrder.set('conformanceDateDesc');
     this.selectedGenerationMediaTypes.set(new Set());
@@ -1278,7 +1385,6 @@ export class ProductListComponent {
       textStructured: 'Structured Text',
       documents: 'Documents',
       fonts: 'Fonts',
-      mlModel: 'ML Model',
     };
     cached = labels[mediaType] || mediaType;
     this.mediaTypeCache.set(mediaType, cached);
@@ -1354,7 +1460,6 @@ export class ProductListComponent {
       'audio/MPA': 'mpa',
       'audio/mpeg': 'mp3',
       'audio/wav': 'wav',
-      'audio/aac': 'aac',
       'audio/mp4': 'm4a',
       'audio/x-riff-based': 'riff-based',
 
@@ -1388,6 +1493,8 @@ export class ProductListComponent {
 
       // Fonts
       'font/otf': 'otf',
+      // Map newly added font/ttf MIME type to short 'ttf' label alongside 'otf'.
+      'font/ttf': 'ttf',
     };
 
     let res = format;

@@ -1,3 +1,10 @@
+// Represents C2PA external manifest support (e.g., sidecar .c2pa or remote manifests),
+// which applies independently of embedded container formats per the latest CPL schema.
+export interface ExternalManifestsSupport {
+  generation?: boolean;
+  validation?: boolean;
+}
+
 export interface Product {
   recordId: string;
   vendorName: string;
@@ -9,6 +16,8 @@ export interface Product {
   assuranceLevel: string;
   infoURL?: string;
   supportsCompressedManifests?: boolean | null;
+  // Optional external manifest generation/validation capability declared on the CPL record.
+  externalManifests?: ExternalManifestsSupport;
   disallowedSignals?: {
     inception?: string[];
     transformation?: string[];
@@ -54,6 +63,9 @@ export interface GroupedProduct {
   assuranceLevel: string;
   assuranceLevelValue: number | null;
   supportsLiveVideo?: boolean;
+  // Aggregated capability flags across a product's records so grid cards can badge compressed and external manifest support.
+  supportsCompressedManifests?: boolean;
+  supportsExternalManifests?: boolean;
 }
 
 // Interfaces for the raw JSON data structure from the conformance list
@@ -96,6 +108,8 @@ export interface RawProduct {
     }>;
   };
   supportsCompressedManifests?: boolean;
+  // External manifest support field added in the latest CPL schema (replaces mlModel container entries).
+  externalManifests?: ExternalManifestsSupport;
   status: string;
   dates: {
     creation: string;
@@ -114,5 +128,5 @@ export interface ContainerFormats {
   textStructured?: string[];
   documents?: string[];
   fonts?: string[];
-  mlModel?: string[];
+  // mlModel removed from ContainerFormats to match the updated CPL schema (replaced by externalManifests).
 }

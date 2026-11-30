@@ -121,6 +121,21 @@ export class DataService {
         });
       }
 
+      // Index top-level manifest capabilities so free-text search matches compressed and external manifest queries.
+      const manifestCapabilityTokens: string[] = [];
+      if (p.supportsCompressedManifests === true) {
+        manifestCapabilityTokens.push('compressed manifests');
+      }
+      if (p.externalManifests?.generation || p.externalManifests?.validation) {
+        manifestCapabilityTokens.push('external manifests');
+        if (p.externalManifests.generation) {
+          manifestCapabilityTokens.push('external manifest generation');
+        }
+        if (p.externalManifests.validation) {
+          manifestCapabilityTokens.push('external manifest validation');
+        }
+      }
+
       const searchBlob = [
         p.recordId,
         `urn:uuid:${p.recordId}`,
@@ -137,6 +152,7 @@ export class DataService {
         ...Array.from(allFormats),
         ...Array.from(allMediaTypes),
         ...liveVideoTokens,
+        ...manifestCapabilityTokens,
       ].join(' ').toLowerCase();
 
       return {
@@ -150,6 +166,8 @@ export class DataService {
         assuranceLevel: assuranceLevel,
         infoURL: p.product.infoURL || undefined,
         supportsCompressedManifests: p.supportsCompressedManifests ?? null,
+        // Preserve externalManifests capability object so UI filters, cards, and modals can surface generation/validation support.
+        externalManifests: p.externalManifests || undefined,
         disallowedSignals: p.product.disallowedSignals || undefined,
         liveVideo: p.liveVideo || undefined,
         supportedFileFormats: Array.from(allFormats).sort(),

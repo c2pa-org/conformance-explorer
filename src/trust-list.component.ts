@@ -6,13 +6,16 @@ import { Certificate } from './models/certificate.model';
 import { X509Certificate, SubjectKeyIdentifierExtension, AuthorityKeyIdentifierExtension } from '@peculiar/x509';
 
 type TrustListSortKey = 'entryDateDesc' | 'entryDateAsc' | 'nameAsc' | 'nameDesc' | 'orgAsc' | 'orgDesc';
+// Restricts status filtering to the three explicit view modes; defaults to 'trusted' so revoked/untrusted anchors stay hidden unless requested.
+type TrustListStatusFilter = 'trusted' | 'untrusted' | 'all';
 
 @Component({
   selector: 'app-trust-list',
   template: `<div class="space-y-6">
   <!-- Filter Section -->
   <div class="bg-white dark:bg-slate-800 p-4 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700">
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+    <!-- Expanded from 2 to 3 columns so Filter by Status matches the existing filter dropdowns instead of a one-off control. -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
       <!-- Filter by Organization -->
       <div>
         <label for="organization-filter" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Filter by Organization</label>
@@ -25,6 +28,19 @@ type TrustListSortKey = 'entryDateDesc' | 'entryDateAsc' | 'nameAsc' | 'nameDesc
           @for (org of organizations(); track org) {
             <option [value]="org">{{ org }}</option>
           }
+        </select>
+      </div>
+      <!-- Filter by Status (defaults to Trusted so revoked/untrusted anchors are excluded unless explicitly selected) -->
+      <div>
+        <label for="status-filter" class="block text-sm font-medium text-slate-700 dark:text-slate-300">Filter by Status</label>
+        <select 
+          id="status-filter"
+          [ngModel]="selectedStatus()"
+          (ngModelChange)="onStatusChange($event)"
+          class="mt-1 block w-full rounded-md border-slate-300 dark:border-slate-600 shadow-sm focus:border-slate-400 focus:ring focus:ring-slate-300 focus:ring-opacity-50 text-sm py-2 px-3 bg-white dark:bg-slate-700 text-slate-800 dark:text-slate-200">
+          <option value="trusted">Trusted</option>
+          <option value="untrusted">Untrusted</option>
+          <option value="all">All Statuses</option>
         </select>
       </div>
       <!-- Search by Name/Subject -->
@@ -80,6 +96,14 @@ type TrustListSortKey = 'entryDateDesc' | 'entryDateAsc' | 'nameAsc' | 'nameDesc
         <div class="flex-grow">
           <h2 class="text-lg font-bold text-slate-800 dark:text-slate-100">{{ cert.commonName }}</h2>
           <p class="text-slate-600 dark:text-slate-300 font-medium text-sm">{{ cert.organization }}</p>
+          <!-- Surface trusted (green) vs untrusted (red) status directly on every grid card for at-a-glance trust state. -->
+          <div class="mt-3 flex flex-wrap gap-2">
+            <span
+              class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border"
+              [ngClass]="getStatusBadgeClass(cert)">
+              {{ getStatusLabel(cert) }}
+            </span>
+          </div>
         </div>
         <div class="mt-4 pt-4 border-t border-slate-200 dark:border-slate-700">
           <button (click)="selectCertificate(cert)" class="w-full bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-200 font-semibold py-2 px-4 rounded-md transition-colors duration-200">
@@ -113,8 +137,18 @@ type TrustListSortKey = 'entryDateDesc' | 'entryDateAsc' | 'nameAsc' | 'nameDesc
   <div class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50" (click)="closeModal()">
     <div class="bg-white dark:bg-slate-800 rounded-lg shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col" (click)="$event.stopPropagation()">
       <div class="p-6 border-b border-slate-200 dark:border-slate-700 sticky top-0 bg-white dark:bg-slate-800">
-        <h3 class="text-2xl font-bold text-slate-800 dark:text-slate-100">{{ cert.commonName }}</h3>
-        <p class="text-slate-600 dark:text-slate-300 font-medium text-lg">{{ cert.organization }}</p>
+        <!-- Include right padding to clear the close button and display the color-coded status badge in the details header. -->
+        <div class="pr-8">
+          <div class="flex items-center gap-2.5 flex-wrap">
+            <h3 class="text-2xl font-bold text-slate-800 dark:text-slate-100">{{ cert.commonName }}</h3>
+            <span
+              class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wider border"
+              [ngClass]="getStatusBadgeClass(cert)">
+              {{ getStatusLabel(cert) }}
+            </span>
+          </div>
+          <p class="text-slate-600 dark:text-slate-300 font-medium text-lg">{{ cert.organization }}</p>
+        </div>
         <button (click)="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
         </button>
@@ -159,8 +193,11 @@ type TrustListSortKey = 'entryDateDesc' | 'entryDateAsc' | 'nameAsc' | 'nameDesc
             </div>
             <div>
               <p class="text-slate-500 dark:text-slate-400 font-medium">Status</p>
-              <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border border-green-200 dark:border-green-800">
-                {{ cert.serviceStatus.split('/').pop() }}
+              <!-- Dynamically color the Service Information status badge green for trusted and red for untrusted instead of hardcoding green. -->
+              <span
+                class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border"
+                [ngClass]="getStatusBadgeClass(cert)">
+                {{ getStatusLabel(cert) }}
               </span>
             </div>
             <div>
@@ -286,25 +323,74 @@ export class TrustListComponent {
     }
   });
 
+  // Canonical C2PA LoTE ServiceStatus URI for active trusted anchors per c2pa-trust-list-extensions.schema.json.
+  private static readonly TRUSTED_SERVICE_STATUS = 'http://c2pa.org/conformance/trust-list/trusted';
+
   certificates = this.trustListService.certificates;
   selectedOrganization = signal('');
+  // Default to 'trusted' so revoked/untrusted anchors are hidden unless the user explicitly chooses Untrusted or All Statuses.
+  selectedStatus = signal<TrustListStatusFilter>('trusted');
   searchTerm = signal('');
   sortOrder = signal<TrustListSortKey>('nameAsc');
   selectedCertificate = signal<Certificate | null>(null);
   decodedCertificate = signal<any | null>(null);
 
+  isTrusted(cert: Certificate): boolean {
+    // Fail closed: only the canonical C2PA trusted status URI counts as trusted; untrusted, missing, or unknown statuses are treated as untrusted.
+    const normalized = (cert.serviceStatus || '').trim().replace(/\/+$/, '').toLowerCase();
+    return normalized === TrustListComponent.TRUSTED_SERVICE_STATUS ||
+           normalized === 'https://c2pa.org/conformance/trust-list/trusted';
+  }
+
+  getStatusLabel(cert: Certificate): string {
+    // Format the trailing URI segment (e.g. ".../trusted" -> "Trusted", ".../untrusted" -> "Untrusted"), falling back to "Untrusted" if absent.
+    const normalized = (cert.serviceStatus || '').trim().replace(/\/+$/, '');
+    const segment = normalized.split('/').pop()?.trim();
+    if (!segment) {
+      return 'Untrusted';
+    }
+    return segment.charAt(0).toUpperCase() + segment.slice(1).toLowerCase();
+  }
+
+  getStatusBadgeClass(cert: Certificate): string {
+    // Use green badge classes for trusted anchors and red badge classes for untrusted/revoked anchors across both light and dark themes.
+    return this.isTrusted(cert)
+      ? 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border-green-200 dark:border-green-800'
+      : 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 border-red-200 dark:border-red-800';
+  }
+
   organizations = computed(() => {
-    const orgs = this.certificates().map(c => c.organization);
+    const status = this.selectedStatus();
+    // Scope organization options to certificates matching the active status filter so revoked-only CAs do not appear in the dropdown under the default Trusted view.
+    const matchingCerts = this.certificates().filter(cert => {
+      if (status === 'trusted') return this.isTrusted(cert);
+      if (status === 'untrusted') return !this.isTrusted(cert);
+      return true;
+    });
+    const orgSet = new Set(matchingCerts.map(c => c.organization));
+    // Keep any already-selected organization in the list so switching status preserves conjunctive AND filtering without leaving a blank select value.
+    const currentOrg = this.selectedOrganization();
+    if (currentOrg) {
+      orgSet.add(currentOrg);
+    }
     // Fix: Explicitly type sort callback parameters to resolve 'unknown' type error.
-    return [...new Set(orgs)].sort((a: string, b: string) => a.localeCompare(b));
+    return [...orgSet].sort((a: string, b: string) => a.localeCompare(b));
   });
 
   filteredCertificates = computed(() => {
     const org = this.selectedOrganization();
+    const status = this.selectedStatus();
     const term = this.searchTerm().toLowerCase();
     const sort = this.sortOrder();
 
     let filtered = this.certificates();
+
+    // Apply service status filter first so non-trusted anchors are excluded whenever Status is 'trusted' (default).
+    if (status === 'trusted') {
+      filtered = filtered.filter(cert => this.isTrusted(cert));
+    } else if (status === 'untrusted') {
+      filtered = filtered.filter(cert => !this.isTrusted(cert));
+    }
 
     if (org) {
       filtered = filtered.filter(cert => cert.organization === org);
@@ -339,12 +425,18 @@ export class TrustListComponent {
   });
 
   isAnyFilterActive = computed(() => {
+    // Treat any non-default status selection ('untrusted' or 'all') as an active filter so Reset Filters can restore the default Trusted view.
     return this.selectedOrganization() !== '' ||
+           this.selectedStatus() !== 'trusted' ||
            this.searchTerm() !== '';
   });
   
   onOrganizationChange(org: string): void {
     this.selectedOrganization.set(org);
+  }
+
+  onStatusChange(status: TrustListStatusFilter): void {
+    this.selectedStatus.set(status);
   }
 
   onSearchTermChange(term: string): void {
@@ -357,6 +449,8 @@ export class TrustListComponent {
 
   resetFilters(): void {
     this.selectedOrganization.set('');
+    // Restore the default Trusted-only status view when filters are reset.
+    this.selectedStatus.set('trusted');
     this.searchTerm.set('');
     this.sortOrder.set('nameAsc');
   }
