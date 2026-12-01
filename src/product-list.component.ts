@@ -676,12 +676,7 @@ type ExternalManifestsFilter = '' | 'any' | 'generation' | 'validation' | 'both'
                 <span>Live Video</span>
               </span>
             }
-            <!-- Badge compressed and external manifest capabilities on grid cards alongside Live Video for immediate discoverability. -->
-            @if (group.supportsCompressedManifests) {
-              <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/50 text-teal-800 dark:text-teal-200">
-                Compressed Manifests
-              </span>
-            }
+            <!-- Badge external manifest support on grid cards alongside Live Video; compressed manifests stay in filters, search, and the details modal to keep cards concise. -->
             @if (group.supportsExternalManifests) {
               <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/50 text-indigo-800 dark:text-indigo-200">
                 External Manifests
@@ -1151,8 +1146,7 @@ export class ProductListComponent {
         assuranceLevel: first.assuranceLevel,
         assuranceLevelValue: first.assuranceLevelValue,
         supportsLiveVideo: records.some(r => r.liveVideo?.supported === true),
-        // Aggregate top-level manifest capabilities across the grouped product's matching records for grid card badges.
-        supportsCompressedManifests: records.some(r => r.supportsCompressedManifests === true),
+        // Aggregate external manifest support across the grouped product's matching records for the grid card badge (compressed manifests are shown in the details modal only).
         supportsExternalManifests: records.some(r => Boolean(r.externalManifests?.generation || r.externalManifests?.validation)),
       } as GroupedProduct;
     });

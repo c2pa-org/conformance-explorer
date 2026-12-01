@@ -63,8 +63,7 @@ export interface GroupedProduct {
   assuranceLevel: string;
   assuranceLevelValue: number | null;
   supportsLiveVideo?: boolean;
-  // Aggregated capability flags across a product's records so grid cards can badge compressed and external manifest support.
-  supportsCompressedManifests?: boolean;
+  // Aggregated external manifest flag across a product's records for grid card badging (compressed manifests remain in filters/search/details modal only).
   supportsExternalManifests?: boolean;
 }
 
